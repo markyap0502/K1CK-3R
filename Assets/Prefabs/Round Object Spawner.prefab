@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7123012652706996764
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2988690088360726070}
+  - component: {fileID: 5053635659355288129}
+  - component: {fileID: 4228664112174091142}
+  m_Layer: 0
+  m_Name: Round Object Spawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2988690088360726070
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7123012652706996764}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5053635659355288129
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7123012652706996764}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af3d0bbdd39cd2442b99dd51d8c6fa42, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RoundObjectPool
+  objectPrefabs:
+  - {fileID: 460374448318056449, guid: d09e1dac23044ba47bef65f1b5338be1, type: 3}
+  - {fileID: 1237627120808263774, guid: 0074ca58d32494f4ea4d02a946205a29, type: 3}
+  - {fileID: 8320107157008405423, guid: a42179b9355c0e6408e944dc02909a10, type: 3}
+  prewarmPerPrefab: 3
+  maximumRetainedPerPrefab: 12
+--- !u!114 &4228664112174091142
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7123012652706996764}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b87bf2086150774cb76102b83ca1e64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EndlessObjectSpawner
+  level: {fileID: 0}
+  pool: {fileID: 5053635659355288129}
+  roofTiles: []
+  entranceTile: {fileID: 0}
+  initialDropDelay: 1.5
+  spawnInterval: {x: 3, y: 6}
+  maximumActiveObjects: 8

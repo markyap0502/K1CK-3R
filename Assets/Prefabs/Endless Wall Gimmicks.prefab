@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &8121796970927607982
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1505268469068561654}
+  - component: {fileID: 5026698332777458998}
+  - component: {fileID: 5520096042612956595}
+  m_Layer: 0
+  m_Name: Endless Wall Gimmicks
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1505268469068561654
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8121796970927607982}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5026698332777458998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8121796970927607982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39b261852de18c94b9e7d08d7e660c21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EndlessWallC4Spawner
+  level: {fileID: 0}
+  chargePrefab: {fileID: 5637469963843713866, guid: d2e90b1769f044545b06c054998246a2, type: 3}
+  wallMounts: []
+  excludedWalls: []
+  firstRound: 5
+  maximumCharges: 8
+--- !u!114 &5520096042612956595
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8121796970927607982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cb87bbb6fd6a5f45813a53b20da5ad3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EndlessArenaWallColors
+  level: {fileID: 0}
+  arenaWalls: []
+  roundColors:
+  - {r: 0.25, g: 0.6, b: 0.75, a: 1}
+  - {r: 0.65, g: 0.35, b: 0.75, a: 1}
+  - {r: 0.75, g: 0.45, b: 0.25, a: 1}
+  - {r: 0.3, g: 0.65, b: 0.4, a: 1}
+  - {r: 0.75, g: 0.3, b: 0.4, a: 1}
+  - {r: 0.35, g: 0.45, b: 0.8, a: 1}
