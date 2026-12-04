@@ -1620,7 +1620,7 @@ PrefabInstance:
     - target: {fileID: 4332343675042375892, guid: c96fc7d1c6431714d999571c27ba5ef9, type: 3}
       propertyPath: 'homePresentation.Array.data[1]'
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 5162876673716206085}
     - target: {fileID: 4434887682970713018, guid: c96fc7d1c6431714d999571c27ba5ef9, type: 3}
       propertyPath: m_AnchorMax.x
       value: 0

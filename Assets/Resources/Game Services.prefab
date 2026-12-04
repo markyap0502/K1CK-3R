@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 6540398365137745607}
   - component: {fileID: 5409709456731062951}
   - component: {fileID: 3563529551099758936}
+  - component: {fileID: 1563957323549268018}
   m_Layer: 0
   m_Name: Game Services
   m_TagString: Untagged
@@ -148,3 +149,15 @@ MonoBehaviour:
   mixer: {fileID: 24100000, guid: 957af5a5d7bd5804aa8981f4bb53df00, type: 2}
   uiAudioGroup: {fileID: -2585769465632461152, guid: 957af5a5d7bd5804aa8981f4bb53df00, type: 2}
   uiClick: {fileID: 8300000, guid: 67bfda4dc0534d6499a784c6fca348a6, type: 3}
+--- !u!114 &1563957323549268018
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8625796709061605818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9da89f055dbf1014190fe2c2f0433987, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WebPlayController

@@ -131,8 +131,8 @@ public sealed class GameSceneManager : MonoBehaviour
         Time.timeScale = 1f;
         AudioListener.pause = false;
         bool menu = scene.name == mainMenuScene;
-        Cursor.lockState = menu ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = menu;
+        Cursor.lockState = menu || WebPlayController.IsWebPlayer ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = menu || WebPlayController.IsWebPlayer;
         foreach (GameObject root in scene.GetRootGameObjects())
             foreach (Selectable control in root.GetComponentsInChildren<Selectable>(true))
                 if (control.GetComponent<UIInteractionSound>() == null) control.gameObject.AddComponent<UIInteractionSound>();
@@ -141,6 +141,7 @@ public sealed class GameSceneManager : MonoBehaviour
 
     public void QuitGame()
     {
+        if (WebPlayController.IsWebPlayer) { PlayerPrefs.Save(); return; }
         if (loading) return;
         loading = true;
         PlayerPrefs.Save();

@@ -16,7 +16,7 @@ public sealed class PauseMenuController : MonoBehaviour
     private static PauseMenuController instance;
     public static bool HasMenu => instance != null && instance.isActiveAndEnabled;
     public static bool IsPaused => HasMenu && instance.paused;
-    public static bool GameplayBlocked => GameSceneManager.IsLoading || EndlessLevelController.GameOverActive || TutorialSurvivalController.CompletionActive ||
+    public static bool GameplayBlocked => WebPlayController.InputBlocked || GameSceneManager.IsLoading || EndlessLevelController.GameOverActive || TutorialSurvivalController.CompletionActive ||
         (HasMenu && (instance.paused || instance.leavingScene || instance.resumeFrame == Time.frameCount));
 
     private bool paused;
@@ -31,12 +31,14 @@ public sealed class PauseMenuController : MonoBehaviour
         instance = this;
         menuRoot.SetActive(false);
         resumeButton.onClick.AddListener(Resume);
+        if (WebPlayController.IsWebPlayer && resumeButton.GetComponent<WebPlayGestureButton>() == null)
+            resumeButton.gameObject.AddComponent<WebPlayGestureButton>();
         quitButton.onClick.AddListener(QuitToMenu);
     }
 
     private void Update()
     {
-        if (leavingScene || GameSceneManager.IsLoading || EndlessLevelController.GameOverActive || TutorialSurvivalController.CompletionActive) return;
+        if (WebPlayController.InputBlocked || leavingScene || GameSceneManager.IsLoading || EndlessLevelController.GameOverActive || TutorialSurvivalController.CompletionActive) return;
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (paused) Resume();
