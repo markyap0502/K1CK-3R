@@ -18,7 +18,7 @@ namespace Kicker.Pvp
         [SerializeField] private float startingPower = 10f, powerCap = 20f, powerGain = 5f;
         [SerializeField] private float standingPower = 4f, hitRadius = 0.22f;
         [SerializeField] private float standingDuration = 1.2f, flyingDuration = 1.3f;
-        [Header("PvP Knockback")]
+        [Header("PvP Ragdoll Launch")]
         [SerializeField, Min(0f)] private float standingKnockbackDistance = 1.5f;
         [SerializeField, Min(0f)] private float minimumFlyingKnockbackDistance = 3f, maximumFlyingKnockbackDistance = 6f;
         [SerializeField, Min(0f)] private float propKnockbackDistance = 4f;
@@ -36,6 +36,7 @@ namespace Kicker.Pvp
         public readonly NetworkVariable<bool> Grounded = new(true);
         public readonly NetworkVariable<bool> Jumping = new();
         public readonly NetworkVariable<double> InvulnerableUntil = new();
+        public readonly NetworkVariable<uint> RagdollEpoch = new();
         public static PvpFighter Local { get; private set; }
         public bool IsDead => State.Value == PvpFighterState.Dead;
         public bool IsKnockedBack => State.Value == PvpFighterState.Knockback;
@@ -45,8 +46,8 @@ namespace Kicker.Pvp
             (!IsKnockedBack || PvpMatch.Instance != null && PvpMatch.Instance.Phase.Value == PvpPhase.SuddenDeath);
         public float MaximumHealth => maximumHealth;
         public float PowerFraction => Mathf.InverseLerp(10f, powerCap, Power.Value);
-        public Vector3 KnockbackVelocity => IsKnockedBack ? knockbackVelocity : Vector3.zero;
-        public Vector3 FocusPosition => transform.position + Vector3.up;
+        public Vector3 KnockbackVelocity => IsKnockedBack && hips != null ? hips.linearVelocity : Vector3.zero;
+        public Vector3 FocusPosition => IsKnockedBack && hips != null ? hips.position : transform.position + Vector3.up;
 
         private CharacterController controller;
         private Animator animator;
@@ -59,14 +60,19 @@ namespace Kicker.Pvp
         private Transform[] bones;
         private Vector3[] restPositions;
         private Quaternion[] restRotations;
+        private Vector3[] posePositions, pendingPositions;
+        private Quaternion[] poseRotations, pendingRotations;
         private readonly HashSet<int> parameters = new();
         private readonly HashSet<IKickHitReceiver> hits = new();
         private Collider[] overlaps = new Collider[32];
         private Vector3 inputDirection, kickDirection, previousFoot;
         private bool sprinting, jumpRequested, kicking, flying, hitSoundPlayed;
         private float horizontalSpeed, verticalSpeed, lastInputAt, sendAt, kickAt, nextKickAt, kickPower;
-        private float distanceSinceStep, knockbackDistanceRemaining;
-        private Vector3 knockbackVelocity;
+        private float distanceSinceStep, nextPoseAt, ragdollStartedAt, groundContactAt = float.NegativeInfinity;
+        private bool ragdollLeftGround;
+        private Vector3 groundContactPoint;
+        private Quaternion recoveryFacing;
+        private uint poseSequence, lastPoseSequence;
         private int kickLayer, recoveryLayer;
         private Transform foot;
         private Vector3 previousAudioPosition;
@@ -94,6 +100,8 @@ namespace Kicker.Pvp
             bones = GetComponentsInChildren<Transform>(true).Where(t => t != transform && t.GetComponent<EnemyDebrisMesh>() == null).ToArray();
             restPositions = bones.Select(t => t.localPosition).ToArray();
             restRotations = bones.Select(t => t.localRotation).ToArray();
+            posePositions = new Vector3[bodies.Length]; poseRotations = new Quaternion[bodies.Length];
+            foreach (var body in bodies) body.gameObject.AddComponent<PvpRagdollContact>().Initialize(this, body);
             foreach (var parameter in animator.parameters) parameters.Add(parameter.nameHash);
             kickLayer = animator.GetLayerIndex("Kicks"); recoveryLayer = animator.GetLayerIndex("Recovery");
             RagdollPhysics.Configure(bodies);
@@ -110,7 +118,8 @@ namespace Kicker.Pvp
             Slot.OnValueChanged += SlotChanged;
             RegisterSlot();
             if (IsOwner) Local = this;
-            controller.enabled = IsServer && !IsDead;
+            controller.enabled = IsServer && !IsDead && !IsKnockedBack;
+            if (IsKnockedBack) ApplyRagdoll();
             tint.ApplyHealth(Health.Value / maximumHealth);
             previousAudioPosition = transform.position;
         }
@@ -177,8 +186,7 @@ namespace Kicker.Pvp
 
         private void ServerMovement()
         {
-            if (IsDead || !controller.enabled) return;
-            if (IsKnockedBack) { ServerKnockback(); return; }
+            if (IsDead || IsKnockedBack || !controller.enabled) return;
             bool canMove = PvpMatch.Instance.CanMove;
             if (!canMove) { inputDirection = Vector3.zero; horizontalSpeed = 0f; Speed.Value = 0f; return; }
             if (!canMove || Time.unscaledTime - lastInputAt > 0.35f) inputDirection = Vector3.zero;
@@ -237,6 +245,8 @@ namespace Kicker.Pvp
         private void LateUpdate()
         {
             if (!IsSpawned) return;
+            if (!IsServer && IsKnockedBack && pendingPositions != null)
+                for (int i = 0; i < bodies.Length; i++) bodies[i].transform.SetPositionAndRotation(pendingPositions[i], pendingRotations[i]);
             if (IsServer && kicking)
             {
                 float normalized = (Time.time - kickAt) / Mathf.Max(0.1f, flying ? flyingDuration : standingDuration);
@@ -292,14 +302,23 @@ namespace Kicker.Pvp
             horizontalSpeed = 0f; Speed.Value = 0f; Power.Value = startingPower;
             Vector3 direction = Vector3.ProjectOnPlane(launch, Vector3.up).normalized;
             if (direction.sqrMagnitude < 0.001f) direction = -transform.forward;
-            float fallGravity = Mathf.Min(-1f, gravity);
+            float fallGravity = Mathf.Min(-1f, Physics.gravity.y);
             float lift = Mathf.Sqrt(-2f * fallGravity * Mathf.Max(0.1f, knockbackHeight));
             float flightTime = 2f * lift / -fallGravity;
-            knockbackDistanceRemaining = Mathf.Max(0f, distance < 0f ? propKnockbackDistance : distance);
-            knockbackVelocity = direction * (knockbackDistanceRemaining / flightTime) + Vector3.up * lift;
-            verticalSpeed = lift;
+            float launchDistance = Mathf.Max(0f, distance < 0f ? propKnockbackDistance : distance);
+            Vector3 velocity = direction * (launchDistance / flightTime) + Vector3.up * lift;
+            recoveryFacing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            groundContactAt = float.NegativeInfinity; ragdollStartedAt = Time.fixedTime; ragdollLeftGround = false;
+            poseSequence = 0; nextPoseAt = 0f;
+            RagdollEpoch.Value++;
             Grounded.Value = false; Jumping.Value = true;
             State.Value = PvpFighterState.Knockback;
+            foreach (var body in bodies)
+            {
+                body.linearVelocity = velocity;
+                body.angularVelocity = Vector3.Cross(Vector3.up, direction) * 2f;
+                body.WakeUp();
+            }
             return true;
         }
 
@@ -316,46 +335,80 @@ namespace Kicker.Pvp
             other.Damage(damage, velocity, standingKnockbackDistance);
         }
 
-        private void OnControllerColliderHit(ControllerColliderHit hit)
+        internal void GroundContact(Vector3 point)
         {
-            if (!IsSpawned || !IsServer || !IsKnockedBack) return;
-            BodyImpact(hit.collider.GetComponentInParent<PvpFighter>(), knockbackVelocity);
-            var prop = hit.collider.GetComponentInParent<PvpProp>();
-            if (prop != null) prop.ReceiveFighterImpact(this);
+            if (!IsServer || !IsKnockedBack) return;
+            groundContactAt = Time.fixedTime; groundContactPoint = point;
         }
 
-        private void ServerKnockback()
+        private void FixedUpdate()
         {
-            float remainingTime = Time.deltaTime;
-            float fallGravity = Mathf.Min(-1f, gravity);
-            // Small collision-aware steps retain floor/wall contacts during a fast push or a slow frame.
-            while (remainingTime > 0f && IsKnockedBack && controller.enabled)
+            if (!IsSpawned || !IsServer || !IsKnockedBack) return;
+            if (Time.fixedTime >= nextPoseAt)
             {
-                float step = Mathf.Min(remainingTime, 0.02f);
-                remainingTime -= step;
-                Vector3 horizontalVelocity = Vector3.ProjectOnPlane(knockbackVelocity, Vector3.up);
-                Vector3 horizontalMove = Vector3.ClampMagnitude(horizontalVelocity * step, knockbackDistanceRemaining);
-                float verticalMove = verticalSpeed * step + 0.5f * fallGravity * step * step;
-                verticalSpeed += fallGravity * step;
-                knockbackVelocity.y = verticalSpeed;
-                CollisionFlags collision = controller.Move(horizontalMove + Vector3.up * verticalMove);
-                if (IsDead) return;
-                knockbackDistanceRemaining = Mathf.Max(0f, knockbackDistanceRemaining - horizontalMove.magnitude);
-                if ((collision & CollisionFlags.Sides) != 0 || knockbackDistanceRemaining <= 0f)
-                {
-                    knockbackVelocity.x = knockbackVelocity.z = 0f;
-                    knockbackDistanceRemaining = 0f;
-                }
-                if ((collision & CollisionFlags.Above) != 0 && verticalSpeed > 0f) verticalSpeed = 0f;
-                bool landed = (collision & CollisionFlags.Below) != 0 && verticalSpeed <= 0f;
-                Grounded.Value = landed;
-                Jumping.Value = !landed && verticalSpeed > 0f;
-                if (!landed) continue;
-                knockbackVelocity = Vector3.zero; knockbackDistanceRemaining = 0f;
-                inputDirection = Vector3.zero; sprinting = false; jumpRequested = false;
-                InvulnerableUntil.Value = NetworkManager.ServerTime.Time + landingInvulnerabilityDuration;
-                State.Value = PvpFighterState.Upright;
+                nextPoseAt = Time.fixedTime + 0.05f;
+                for (int i = 0; i < bodies.Length; i++) { posePositions[i] = bodies[i].position; poseRotations[i] = bodies[i].rotation; }
+                RagdollPoseRpc(posePositions, poseRotations, RagdollEpoch.Value, ++poseSequence);
             }
+            // Ignore initial foot contact while launching; no lying-down or get-up animation delay.
+            if (Time.fixedTime - ragdollStartedAt < 0.06f) return;
+            bool contact = Time.fixedTime - groundContactAt <= Time.fixedDeltaTime * 2.1f;
+            if (!contact) { ragdollLeftGround = true; return; }
+            if (!ragdollLeftGround && hips.linearVelocity.y > 0.1f) return;
+            Vector3 ground = groundContactPoint;
+            float nearest = float.PositiveInfinity;
+            foreach (var hit in Physics.RaycastAll(hips.worldCenterOfMass + Vector3.up * 0.2f, Vector3.down, 2f, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(transform) && hit.normal.y > 0.5f && hit.distance < nearest)
+                { nearest = hit.distance; ground = hit.point; }
+            float soleOffset = controller.center.y - controller.height * 0.5f;
+            Vector3 preferred = ground - Vector3.up * soleOffset;
+            if (!RagdollPhysics.TryFindRecoveryPosition(transform, preferred, soleOffset, CanStand, out var position)) return;
+            InvulnerableUntil.Value = NetworkManager.ServerTime.Time + landingInvulnerabilityDuration;
+            RecoverRpc(position, recoveryFacing);
+        }
+
+        private bool CanStand(Vector3 position)
+        {
+            Vector3 center = position + recoveryFacing * controller.center;
+            float span = Mathf.Max(0f, controller.height * 0.5f - controller.radius);
+            foreach (var shape in Physics.OverlapCapsule(center - Vector3.up * span, center + Vector3.up * span, controller.radius * 0.95f, ~0, QueryTriggerInteraction.Ignore))
+                if (!shape.transform.IsChildOf(transform)) return false;
+            return true;
+        }
+
+        private void ApplyRagdoll()
+        {
+            controller.enabled = false; animator.enabled = false;
+            pendingPositions = null; pendingRotations = null; lastPoseSequence = 0;
+            if (IsServer) Physics.SyncTransforms();
+            SetRagdoll(true);
+        }
+
+        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
+        private void RagdollPoseRpc(Vector3[] positions, Quaternion[] rotations, uint epoch, uint sequence)
+        {
+            if (!IsKnockedBack || epoch != RagdollEpoch.Value || sequence <= lastPoseSequence || positions.Length != bodies.Length || rotations.Length != bodies.Length) return;
+            lastPoseSequence = sequence; pendingPositions = positions; pendingRotations = rotations;
+        }
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void RecoverRpc(Vector3 position, Quaternion rotation)
+        {
+            controller.enabled = false; SetRagdoll(false); RestoreBones();
+            pendingPositions = null; pendingRotations = null;
+            transform.SetPositionAndRotation(position, rotation);
+            animator.enabled = true; animator.speed = 1f; animator.Rebind(); animator.Update(0f);
+            if (kickLayer >= 0) animator.SetLayerWeight(kickLayer, 0f);
+            if (recoveryLayer >= 0) animator.SetLayerWeight(recoveryLayer, 0f);
+            if (IsServer)
+            {
+                RagdollEpoch.Value++;
+                networkTransform.Teleport(position, rotation, transform.localScale);
+                Grounded.Value = true; Jumping.Value = false;
+                State.Value = PvpFighterState.Upright;
+                controller.enabled = true;
+            }
+            previousAudioPosition = position; distanceSinceStep = 0f;
         }
 
         public void Die()
@@ -364,7 +417,6 @@ namespace Kicker.Pvp
             DeathLocation.Value = hips.worldCenterOfMass;
             Health.Value = 0f;
             State.Value = PvpFighterState.Dead;
-            knockbackVelocity = Vector3.zero; knockbackDistanceRemaining = 0f;
             kicking = false;
             DeathRpc(DeathLocation.Value);
             foreach (var prop in FindObjectsByType<PvpProp>(FindObjectsSortMode.None)) prop.Explosion(DeathLocation.Value, 8f, 3f);
@@ -398,12 +450,13 @@ namespace Kicker.Pvp
             if (recoveryLayer >= 0) animator.SetLayerWeight(recoveryLayer, 0f);
             tint.ApplyHealth(1f);
             horizontalSpeed = 0f; verticalSpeed = -2f; inputDirection = Vector3.zero; kicking = false; sprinting = false; jumpRequested = false;
-            knockbackVelocity = Vector3.zero; knockbackDistanceRemaining = 0f; nextBodyImpact = 0f;
+            pendingPositions = null; pendingRotations = null; nextBodyImpact = 0f;
+            groundContactAt = float.NegativeInfinity; ragdollLeftGround = false;
             previousAudioPosition = position; distanceSinceStep = 0f;
             if (IsServer)
             {
                 Health.Value = maximumHealth; State.Value = PvpFighterState.Upright; Speed.Value = 0f; Power.Value = startingPower;
-                InvulnerableUntil.Value = 0d; Grounded.Value = true; Jumping.Value = false;
+                RagdollEpoch.Value++; InvulnerableUntil.Value = 0d; Grounded.Value = true; Jumping.Value = false;
                 networkTransform.Teleport(position, rotation, transform.localScale); controller.enabled = true;
             }
             if (IsOwner && PvpCamera.Instance != null) PvpCamera.Instance.ResetFollow();
@@ -418,6 +471,7 @@ namespace Kicker.Pvp
                 sprinting = false; jumpRequested = false;
                 if (kickLayer >= 0) animator.SetLayerWeight(kickLayer, 0f);
                 if (recoveryLayer >= 0) animator.SetLayerWeight(recoveryLayer, 0f);
+                ApplyRagdoll();
             }
             if (current == PvpFighterState.Upright)
             {

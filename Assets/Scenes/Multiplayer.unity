@@ -2493,7 +2493,7 @@ PrefabInstance:
     - target: {fileID: 23430031505414554, guid: 2e23bb932cf4ec7498eb4b727d9113fa, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: -876546973899608171, guid: 19e269a311c45cd4482cf0ac0e694503, type: 3}
+      objectReference: {fileID: 2100000, guid: b981691b73ff4054ea8dc12fcd7bdceb, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -28157,7 +28157,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -876546973899608171, guid: 19e269a311c45cd4482cf0ac0e694503, type: 3}
+  - {fileID: 2100000, guid: b981691b73ff4054ea8dc12fcd7bdceb, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

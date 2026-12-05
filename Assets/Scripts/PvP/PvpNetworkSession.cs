@@ -55,8 +55,8 @@ namespace Kicker.Pvp
             previousRunInBackground = Application.runInBackground;
             Application.runInBackground = true;
             DontDestroyOnLoad(gameObject);
-            // The knockback state replaces ragdoll pose replication; both peers need this layout.
-            Manager.NetworkConfig.ProtocolVersion = 102;
+            // Ragdoll poses and immediate recovery use a shared generation on both peers.
+            Manager.NetworkConfig.ProtocolVersion = 103;
             Manager.NetworkConfig.TickRate = 30;
             Manager.NetworkConfig.EnableSceneManagement = true;
             Manager.NetworkConfig.ConnectionApproval = true;

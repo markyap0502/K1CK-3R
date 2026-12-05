@@ -38,11 +38,21 @@ public sealed class PauseMenuController : MonoBehaviour
 
     private void Update()
     {
-        if (WebPlayController.InputBlocked || leavingScene || GameSceneManager.IsLoading || EndlessLevelController.GameOverActive || TutorialSurvivalController.CompletionActive) return;
+        if (WebPlayController.PauseHandledThisFrame || WebPlayController.InputBlocked || leavingScene || GameSceneManager.IsLoading || EndlessLevelController.GameOverActive || TutorialSurvivalController.CompletionActive) return;
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (paused) Resume();
             else Pause();
+        }
+    }
+
+    public void ToggleBrowserPause(bool forceOpen)
+    {
+        if (paused && !forceOpen) Resume();
+        else
+        {
+            Pause();
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(resumeButton.gameObject);
         }
     }
 

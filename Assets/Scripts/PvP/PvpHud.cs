@@ -38,7 +38,7 @@ namespace Kicker.Pvp
                 if (showResult) { menuOpen = false; pauseRoot.SetActive(false); Select(resultQuit); }
                 else if (!menuOpen) LockCursor();
             }
-            if (!WebPlayController.InputBlocked && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !resultOpen)
+            if (!WebPlayController.PauseHandledThisFrame && !WebPlayController.InputBlocked && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !resultOpen)
             { if (menuOpen) Resume(); else { menuOpen = true; pauseRoot.SetActive(true); Select(pauseResume); } }
             hudRoot.SetActive(!resultOpen && !menuOpen);
             if (disconnected)
@@ -76,6 +76,17 @@ namespace Kicker.Pvp
             resultHint.text = final ? "MATCH COMPLETE" : $"NEXT ROUND IN {Mathf.CeilToInt(match.Remaining)} — KICK TO READY AGAIN";
         }
         private void Resume() { menuOpen = false; pauseRoot.SetActive(false); resumeFrame = Time.frameCount; LockCursor(); }
+        public static void ToggleBrowserPause(bool forceOpen)
+        {
+            if (instance == null || instance.resultOpen || instance.leaving) return;
+            if (instance.menuOpen && !forceOpen) instance.Resume();
+            else
+            {
+                instance.menuOpen = true;
+                instance.pauseRoot.SetActive(true);
+                instance.Select(instance.pauseResume);
+            }
+        }
         private void Select(Button button)
         {
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;

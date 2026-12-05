@@ -25,12 +25,14 @@ public sealed class WebPlayController : MonoBehaviour
 
     public static bool InputBlocked => instance != null &&
         (instance.awaitingInteraction || Time.frameCount <= instance.blockedThroughFrame);
+    public static bool PauseHandledThisFrame => instance != null && instance.pauseHandledFrame == Time.frameCount;
     private static WebPlayController instance;
     private WebPlayView view;
     private PauseMenuController pauseMenu;
     private bool awaitingInteraction, capturePending, ownsPause, scenePending, interacted;
     private bool gameplay, multiplayer;
     private int blockedThroughFrame = -1;
+    private int pauseHandledFrame = -1;
     private float captureAt, cursorGraceUntil;
 #if UNITY_WEBGL && !UNITY_EDITOR
     private float copyAt;
@@ -92,7 +94,14 @@ public sealed class WebPlayController : MonoBehaviour
         }
         bool host = multiplayer && PvpNetworkSession.Instance != null && PvpNetworkSession.Instance.Manager.IsHost;
         view.SetHostReminder(host);
+        view.SetPauseAvailable(gameplay && !OtherMenuVisible);
         if (GameSceneManager.IsLoading) return;
+        // Pause has priority even when a click/capture prompt owns input and a single-player pause.
+        if (gameplay && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            OpenPauseMenu();
+            return;
+        }
         if (OtherMenuVisible)
         {
             if (awaitingInteraction) HideGate();
@@ -101,7 +110,8 @@ public sealed class WebPlayController : MonoBehaviour
         }
         if (awaitingInteraction)
         {
-            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != view.ActionButton.gameObject)
+            if (EventSystem.current != null && (EventSystem.current.currentSelectedGameObject == null ||
+                !EventSystem.current.currentSelectedGameObject.transform.IsChildOf(view.transform)))
                 EventSystem.current.SetSelectedGameObject(view.ActionButton.gameObject);
             if (capturePending)
             {
@@ -119,6 +129,19 @@ public sealed class WebPlayController : MonoBehaviour
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) return;
         if (gameplay && Time.unscaledTime >= cursorGraceUntil &&
             (!Application.isFocused || !HasPointerLock)) ShowGate(false);
+    }
+
+    public void OpenPauseMenu()
+    {
+        if (!gameplay || GameSceneManager.IsLoading || EndlessLevelController.GameOverActive || TutorialSurvivalController.CompletionActive) return;
+        bool reveal = awaitingInteraction || ownsPause;
+        HideGate();
+        ownsPause = false;
+        blockedThroughFrame = -1;
+        pauseHandledFrame = Time.frameCount;
+        view.SetPauseAvailable(false);
+        if (multiplayer) PvpHud.ToggleBrowserPause(reveal);
+        else if (pauseMenu != null) pauseMenu.ToggleBrowserPause(reveal);
     }
 
     private void ShowGate(bool enteringScene)
